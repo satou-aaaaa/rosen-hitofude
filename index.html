@@ -1440,7 +1440,7 @@ footer [data-kiroku-open]{min-height:44px;min-width:44px;display:inline-flex;ali
 <script src="gen.js"></script>
 <script>
 "use strict";
-const { make, seedOf, rng, SIZES, HARD } = window.ROSEN, $ = (id) => document.getElementById(id), app = $("app");
+const { make, seedOf, rng, SIZES, HARD, ANTI_FROM } = window.ROSEN, $ = (id) => document.getElementById(id), app = $("app");
 const SITE = "https://satou-aaaaa.github.io/rosen-hitofude/";
 const FEEDBACK = "https://github.com/satou-aaaaa/rosen-hitofude/issues/new?template=feedback.yml";
 if (window.Core) Core.bindFeedback({}); // 「感想を送る」は全ゲームで1つの Googleフォームへ（ゲーム名・版などを事前入力。GitHub のアカウントが無くても送れる）
@@ -1478,10 +1478,11 @@ function puzzle(tag) { // tag: "d:<日付>:<0-2>" / "h:<日付>" / "p:<大きさ
   if (cache[tag]) return cache[tag];
   const [m, a, b] = tag.split(":");
   let sz, seed;
-  if (m === "d") { sz = SIZES[+b]; seed = seedOf(a + ":" + b); }
-  else if (m === "h") { sz = HARD; seed = seedOf(a + "h"); }
+  let anti = false; // 12-25 の日から、急行・特急は「欲ばるだけ」で解けない路線にする（過去の日の路線は変えない）
+  if (m === "d") { sz = SIZES[+b]; seed = seedOf(a + ":" + b); anti = +b === 2 && a >= ANTI_FROM; }
+  else if (m === "h") { sz = HARD; seed = seedOf(a + "h"); anti = a >= ANTI_FROM; }
   else { sz = +a === 3 ? HARD : SIZES[+a]; seed = +b; }
-  return (cache[tag] = dress(make(seed, sz.W, sz.H, sz.holes, sz.extra), seed));
+  return (cache[tag] = dress(make(seed, sz.W, sz.H, sz.holes, sz.extra, anti), seed));
 }
 const dailyTags = (k) => SIZES.map((_, i) => `d:${k}:${i}`);
 // とことん：各駅3 → 快速5 → 急行10 → 特急42路線を、毎回ちがう種で次々に出す（乱数は練習ととことんだけ。日付の種は使わない）

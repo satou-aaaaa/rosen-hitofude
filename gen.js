@@ -26,8 +26,19 @@
     vis[s] = 1; go(s, n - 1);
     return steps > 4e6 ? limit : cnt;
   }
+  // 「行ける駅のうち、先の行き先がいちばん少ない駅へ行く」だけで解けるか。tie：同点の中で最初・最後のどちらを選ぶか
+  // （ただ欲ばるだけで解ける路線は、考えなくても開通する。2026-12-22 に数えた：急行58%・特急52%が解けた）
+  function greedySolves(n, adj, s, e, last) {
+    const vis = new Uint8Array(n); vis[s] = 1; let cur = s;
+    for (let i = 1; i < n; i++) {
+      let best = null, bd = 1e9;
+      for (const w of adj[cur]) { if (vis[w]) continue; let d = 0; for (const k of adj[w]) if (!vis[k]) d++; if (d < bd || (last && d === bd)) { bd = d; best = w; } }
+      if (best === null) return false; vis[best] = 1; cur = best;
+    }
+    return cur === e;
+  }
   // W×H のマスに駅を置き、ランダムなひと筆の道を作ってから、答えが1つのまま線路を足す
-  function make(seed, W, H, holes, extra) {
+  function make(seed, W, H, holes, extra, anti = false) {
     const R = rng(seed);
     for (let tries = 0; tries < 200; tries++) {
       const cells = []; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) cells.push([x, y]);
@@ -68,11 +79,12 @@
         if (countPaths(n, adj, s, e) === 1) { added++; if (isDiag(a, b)) diagUsed.add(crossKey(a, b)); } else del(a, b);
       }
       if (added < Math.ceil(extra * 0.6)) continue;
+      if (anti && (greedySolves(n, adj, s, e, false) || greedySolves(n, adj, s, e, true))) continue; // anti：欲ばるだけで解ける路線は作り直す
       return { W, H, pts, edges: [...edges].map((k) => k.split("-").map(Number)), s, e, sol: path };
     }
     throw new Error("問題を作れない");
   }
   const SIZES = [{ W: 4, H: 5, holes: 1, extra: 8, name: "各駅" }, { W: 5, H: 6, holes: 2, extra: 14, name: "快速" }, { W: 6, H: 7, holes: 3, extra: 22, name: "急行" }];
   const HARD = { W: 7, H: 8, holes: 4, extra: 30, name: "特急" };
-  G.ROSEN = { rng, seedOf, countPaths, make, SIZES, HARD };
+  G.ROSEN = { rng, seedOf, countPaths, greedySolves, make, ANTI_FROM: "2026-12-25", SIZES, HARD };
 })(typeof window !== "undefined" ? window : globalThis);
