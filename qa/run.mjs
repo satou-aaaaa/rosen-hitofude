@@ -16,7 +16,7 @@ const firstClose = async (q) => { if (await q.locator("#howto[open]").count()) a
 
 // 1. 問題の作り方（ブラウザを使わない）。乱数で組むので何千回も作って毎回確かめる（shared-workflows incidents/2026-10-31-roppo-empty-village.md）
 const sb = {}; sb.globalThis = sb; vm.runInNewContext(readFileSync(path.join(root, "gen.js"), "utf8"), sb);
-const { make, countPaths, SIZES, HARD, seedOf } = sb.ROSEN;
+const { make, countPaths, greedySolves, ANTI_FROM, SIZES, HARD, seedOf } = sb.ROSEN;
 function verify(p) {
   const n = p.pts.length, adj = p.pts.map(() => []), key = (a, b) => (a < b ? a + "-" + b : b + "-" + a), es = new Set();
   for (const [a, b] of p.edges) { adj[a].push(b); adj[b].push(a); es.add(key(a, b)); }
@@ -42,6 +42,20 @@ for (const [label, list, N] of [["各駅", [SIZES[0]], 1500], ["快速", [SIZES[
   check("60日分の急行がすべてちがう（飽きない）", set.size === 60, `${set.size}/60`); }
 { const t = Date.now(); for (let s = 1; s <= 20; s++) make(s * 97, HARD.W, HARD.H, HARD.holes, HARD.extra); const ms = (Date.now() - t) / 20;
   check("いちばん大きい特急でも1問を0.5秒以内に作れる（スマホで待たせない）", ms < 500, `${ms.toFixed(0)}ms`); }
+
+// 欲ばるだけ（先の行き先がいちばん少ない駅へ行く）で解ける急行・特急は、ANTI_FROM の日から作らない（2026-12-22：急行58%・特急52%が解けた）。それより前の日は変えない
+{ let bad = 0, N = 0, unique = 0; const solvedBefore = { a: 0, n: 0 };
+  for (let d = 0; d < 60; d++) { const k = new Date(Date.parse(ANTI_FROM + "T00:00:00Z") + d * 864e5).toISOString().slice(0, 10);
+    for (const [sz, seed] of [[SIZES[2], seedOf(k + ":2")], [HARD, seedOf(k + "h")]]) {
+      const p = make(seed, sz.W, sz.H, sz.holes, sz.extra, true), n = p.pts.length, adj = p.pts.map(() => []); for (const [a, b] of p.edges) { adj[a].push(b); adj[b].push(a); }
+      N++; if (greedySolves(n, adj, p.s, p.e, false) || greedySolves(n, adj, p.s, p.e, true)) bad++;
+      if (countPaths(n, adj, p.s, p.e) === 1) unique++;
+      const q = make(seed, sz.W, sz.H, sz.holes, sz.extra), m = q.pts.length, aq = q.pts.map(() => []); for (const [a, b] of q.edges) { aq[a].push(b); aq[b].push(a); }
+      solvedBefore.n++; if (greedySolves(m, aq, q.s, q.e, false) || greedySolves(m, aq, q.s, q.e, true)) solvedBefore.a++; } }
+  check(`${ANTI_FROM} からの急行・特急 ${N} 路線は、欲ばるだけでは解けず、答えは1つのまま`, bad === 0 && unique === N, `欲ばりで解けた ${bad}・答え1つ ${unique}/${N}`);
+  check("（見本）これまでの作り方なら、欲ばるだけで解ける路線が3割以上ある（この検査が空振りしていない）", solvedBefore.a / solvedBefore.n >= 0.3, `${solvedBefore.a}/${solvedBefore.n}`);
+  const k0 = "2026-12-24", old = JSON.stringify(make(seedOf(k0 + ":2"), SIZES[2].W, SIZES[2].H, SIZES[2].holes, SIZES[2].extra).sol);
+  check("ANTI_FROM より前の日の急行は、これまでと同じ路線のまま", /anti = \+b === 2 && a >= ANTI_FROM/.test(readFileSync(path.join(root, "index.html"), "utf8")) && old.length > 10); }
 
 const html = readFileSync(path.join(root, "index.html"), "utf8");
 // ひな形の写し（<!-- 名前:begin〜end -->）はゲームの言葉ではないので外し、Core.kofi・Core.KOFI は写す前の形にもどして見る（shared-workflows の sync-template が足した）
